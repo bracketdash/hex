@@ -44,6 +44,26 @@ function matchVariant(minnie) {
   minnie.initialState = H.initialState(state.n, state.swap);
 }
 
+/* ---------- the keyboard's place ---------- */
+
+// A hex can't hold the keyboard's focus while it's disabled (once played, or on MinnieMax's
+// turn), so the last one used with the keyboard is remembered, and gets the focus back.
+let keyboardAt = null;
+boardEl.addEventListener("keydown", (e) => { keyboardAt = e.target; });
+document.addEventListener("focusin", (e) => { if (keyboardAt) keyboardAt = boardEl.contains(e.target) ? e.target : null; });
+document.addEventListener("pointerdown", () => { keyboardAt = null; });
+
+/** If the focus was lost from the board, give it to the nearest hex that can take it. */
+function keepKeyboardPlace(els, cols) {
+  const at = els.indexOf(keyboardAt);
+  const now = document.activeElement;
+  if (at < 0 || (now && now !== document.body && !now.disabled)) return;
+  const far = (i) => Math.hypot(Math.floor(i / cols) - Math.floor(at / cols), (i % cols) - (at % cols));
+  let to = -1;
+  els.forEach((el, i) => { if (!el.disabled && el.tabIndex >= 0 && (to < 0 || far(i) < far(to))) to = i; });
+  if (to >= 0) els[to].focus({ preventScroll: true });
+}
+
 /* ---------- drawing ---------- */
 
 /** A diamond of hexes, each row half a hex right of the one above, with each side's edges in its color. */
@@ -88,7 +108,6 @@ function buildBoard(n) {
     el.type = "button";
     el.className = "ps-plain hexcell";
     el.dataset.i = i;
-    el.setAttribute("role", "gridcell");
     el.style.left = PAD + (c + r / 2) * w + "px";
     el.style.top = PAD + r * step + "px";
     el.innerHTML = '<span class="face"><span class="ps-dot"></span></span>';
@@ -155,6 +174,7 @@ function render(minnie) {
   editEl.disabled = aiTurn;
   editEl.classList.toggle("ps-btn--primary", !!editing);
   clearEl.hidden = !editing;
+  keepKeyboardPlace(cells, builtFor);
 }
 
 function hintText(state, player, over, playing, aiTurn) {
@@ -172,7 +192,7 @@ function hintText(state, player, over, playing, aiTurn) {
   const mine = Math.ceil(plies / 2);
   if (kind === "win") return mine === 1 ? `${me} wins with ${where}.` : `Best move: ${where}. ${me} can force a win in ${mine} moves.`;
   if (kind === "lose") return `${them} can force a win from here. Best try: ${where}.`;
-  return `Best move, looking ${scores[0].depth} moves ahead: ${where}.`;
+  return `Best move, looking ${scores[0].depth === 1 ? "1 move" : `${scores[0].depth} moves`} ahead: ${where}.`;
 }
 
 /* ---------- thinking ---------- */
@@ -228,11 +248,10 @@ function startEditing(minnie) {
 /** Keep the edited board as a new step, so Undo brings back the old one. */
 function stopEditing(minnie) {
   const { b, player } = editing;
-  const { state, player: was } = current(minnie);
+  const { state } = current(minnie);
   editing = null;
   if (b !== state.b) minnie.pushState(H.stateFor(b, state.n, state.swap), player);
-  else if (player !== was) minnie.replaceState(state, player);
-  else think(minnie); // nothing changed: just show the advice again
+  else minnie.replaceState(state, player); // maybe a new turn; either way the game carries on
 }
 
 /** Arrow keys move along the rows and down the diagonals, skipping hexes that can't be played. */
@@ -253,7 +272,8 @@ new MinnieMax({
   getMoves: ({ state, player }) => H.getMoves(state, player),
   getNextState: ({ state, player, move }) => H.getNextState(state, player, move),
   getStateScore: ({ state, player, movesRemaining }) => H.getStateScore(state, player, movesRemaining),
-  isGameOver: ({ state }) => H.isOver(state),
+  // While the board is being edited the game waits, so MinnieMax doesn't move and drop the edit.
+  isGameOver: ({ state }) => !!editing || H.isOver(state),
   getStateKey: ({ state, player }) => state.b + player + (state.swap ? "s" : ""),
   isValidState: ({ state }) => {
     const ok = H.normalize(state);
