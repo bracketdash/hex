@@ -13,6 +13,7 @@ const hintEl = document.getElementById("hint");
 const sizesEl = document.getElementById("sizes");
 const swapRuleEl = document.getElementById("swap-rule");
 const swapEl = document.getElementById("swap");
+const undoEl = document.getElementById("undo");
 const turnEl = document.getElementById("switch-turn");
 const editEl = document.getElementById("edit");
 const clearEl = document.getElementById("clear");
@@ -110,6 +111,8 @@ function render(minnie) {
   const live = !minnie.editing && !over && scores;
   const best = live ? scores[0].move : null;
 
+  const last = minnie.editing ? -1 : H.lastMove(minnie.history);
+
   cells.forEach((el, i) => {
     const stone = state.b[i];
     const playable = !minnie.editing && !over && !aiTurn && stone === ".";
@@ -118,6 +121,7 @@ function render(minnie) {
     dot.className = "ps-dot" + (stone !== "." ? " " + COLOR_CLASS[stone] : suggested ? " ps-dot--ghost " + COLOR_CLASS[symbol] + " is-suggested" : "");
     dot.classList.toggle("is-won", path.has(i));
     el.classList.toggle("empty", stone === ".");
+    el.classList.toggle("last", i === last);
     el.classList.toggle("playable", playable);
     el.classList.toggle("suggested", suggested);
     el.classList.toggle("dim", over && !path.has(i));
@@ -126,6 +130,7 @@ function render(minnie) {
     let label = `Row ${r}, hex ${c}: ` + (stone === "." ? "empty" : H.NAMES[stone]);
     if (minnie.editing) label += ", tap to change";
     else if (suggested) label += ", best move";
+    else if (i === last) label += ", last move";
     el.setAttribute("aria-label", label);
   });
 
@@ -144,6 +149,7 @@ function render(minnie) {
   hintEl.textContent = hintText(minnie, state, player, over, !minnie.shouldShowBestMove(), aiTurn);
   sizesEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.size) === state.n)));
   swapRuleEl.checked = state.swap;
+  undoEl.disabled = !minnie.canUndo();
   turnEl.textContent = H.NAMES[H.symbolOf(H.other(player))] + "'s turn instead";
   turnEl.disabled = aiTurn;
   editEl.textContent = minnie.editing ? "Done" : "Edit board";
@@ -239,6 +245,7 @@ new MinnieMax({
     });
     swapRuleEl.addEventListener("change", () => setVariant(minnie, current(minnie).state.n, swapRuleEl.checked));
     swapEl.addEventListener("click", () => play(minnie, H.SWAP));
+    undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => minnie.switchTurn());
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : minnie.startEditing()));
     clearEl.addEventListener("click", () => {

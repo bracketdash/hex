@@ -221,9 +221,22 @@
     return "even";
   }
 
+  /**
+   * The hex the last stone went on, to mark it on the board. -1 when there isn't one
+   * to show: a new game, or a board that was edited.
+   */
+  function lastMove(history) {
+    const [before, now] = history.length > 1 ? history.slice(-2) : [];
+    if (!before) return -1;
+    const state = normalize(before.state);
+    const move = getMoves(state, before.player).find((m) => getNextState(state, before.player, m).state.b === now.state.b);
+    // After a swap there's only one stone, in its new place.
+    return move === undefined ? -1 : move === SWAP ? now.state.b.search(/[rb]/) : move;
+  }
+
   const api = {
     SIZES, WIN, SWAP, NAMES, initialState, neighbors, onEdge, isOver, stones, canSwap, getMoves, winningPath,
-    joins, mirror, getNextState, stateFor, normalize, routes, promise, getStateScore, outcome, symbolOf, other,
+    joins, mirror, getNextState, stateFor, normalize, routes, promise, getStateScore, outcome, symbolOf, other, lastMove,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Hex = api;

@@ -204,5 +204,29 @@ function joinedSlow(n, b, s) {
     check(`every game ends with a winner, and every full board has exactly one (${fuzz} games)`, ok === fuzz * 2 && both === 0, [ok, both]);
   });
 
+  {
+    /* ---------- the last move, marked on the board ---------- */
+    const G = require("../hex.js");
+    let wrong = 0, found = 0, all = 0;
+    for (let g = 0; g < 30; g++) {
+      const history = [{ state: G.initialState(5, true), player: 1 }];
+      for (let k = 0; k < 60; k++) {
+        const { state, player } = history[history.length - 1], moves = G.isOver(state) ? [] : G.getMoves(state, player);
+        if (!moves.length) break;
+        const m = moves[Math.floor(Math.random() * moves.length)], next = G.getNextState(state, player, m);
+        history.push(next);
+        const last = G.lastMove(history);
+        all++;
+        if (last === null || !(m === G.SWAP ? next.state.b[last] !== "." : last === m)) wrong++;
+        else found++;
+      }
+    }
+    eq("the last move is found in random games", wrong, 0);
+    check("every time", found === all, { found, all });
+    const start = { state: G.initialState(5, true), player: 1 };
+    eq("no last move in a new game", G.lastMove([start]), -1);
+    eq("or when nothing changed", G.lastMove([start, start]), -1);
+  }
+
   done();
 })();
