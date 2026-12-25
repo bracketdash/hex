@@ -1,4 +1,4 @@
-# Hex Helper
+# Hex
 
 1. Go here: https://bracketdash.github.io/hex/
 2. Pick the board size, from 5 × 5 to 11 × 11 (the size most often played; on a phone its hexes are small, so 7 × 7 is where it starts), and whether to play with the swap rule.
