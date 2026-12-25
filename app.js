@@ -1,5 +1,5 @@
 const H = window.Hex;
-const STORAGE_KEY = "hexhelper";
+const STORAGE_KEY = "hex";
 const NEXT_STONE = { ".": "r", r: "b", b: "." };
 const COLOR_CLASS = { r: "ps-dot--red", b: "ps-dot--blue" };
 /** Each size's hex width, so the board fills the 352px column. */
