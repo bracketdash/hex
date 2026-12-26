@@ -18,6 +18,7 @@ const turnEl = document.getElementById("switch-turn");
 const editEl = document.getElementById("edit");
 const clearEl = document.getElementById("clear");
 
+let tools = null;    // the buttons beside the board
 let scores = null;   // every move with its score, best first, for the position shown
 let cells = [];
 let builtFor = 0;
@@ -149,13 +150,7 @@ function render(minnie) {
   hintEl.textContent = hintText(minnie, state, player, over, !minnie.shouldShowBestMove(), aiTurn);
   sizesEl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(Number(b.dataset.size) === state.n)));
   swapRuleEl.checked = state.swap;
-  undoEl.disabled = !minnie.canUndo();
-  turnEl.textContent = H.NAMES[H.symbolOf(H.other(player))] + "'s turn instead";
-  turnEl.disabled = aiTurn;
-  editEl.textContent = minnie.editing ? "Done" : "Edit board";
-  editEl.disabled = aiTurn;
-  editEl.classList.toggle("ps-btn--primary", !!minnie.editing);
-  clearEl.hidden = !minnie.editing;
+  tools?.show();
   keys.keep();
 }
 
@@ -179,10 +174,7 @@ function hintText(minnie, state, player, over, playing, aiTurn) {
 /* ---------- thinking ---------- */
 
 function think(minnie) {
-  scores = null;
-  render(minnie);
-  minnie.getSuggestions().then((moves) => {
-    if (!moves) return; // nothing to show, or the board has changed since
+  minnie.suggest((moves) => { // at once with none, then again with some to show
     scores = moves;
     render(minnie);
   });
@@ -245,13 +237,12 @@ new MinnieMax({
     });
     swapRuleEl.addEventListener("change", () => setVariant(minnie, current(minnie).state.n, swapRuleEl.checked));
     swapEl.addEventListener("click", () => play(minnie, H.SWAP));
-    undoEl.addEventListener("click", () => minnie.undo());
-    turnEl.addEventListener("click", () => minnie.switchTurn());
-    editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : minnie.startEditing()));
-    clearEl.addEventListener("click", () => {
-      if (!minnie.editing) return;
-      minnie.editing.state.b = ".".repeat(minnie.editing.state.b.length);
-      render(minnie);
+    tools = MinnieMax.bindTools(minnie, {
+      undo: undoEl, turn: turnEl, edit: editEl, clear: clearEl,
+      turnText: (player) => H.NAMES[H.symbolOf(player)] + "'s turn instead",
+      onDone: () => stopEditing(minnie),
+      onClear: () => { minnie.editing.state.b = ".".repeat(minnie.editing.state.b.length); },
+      onDraft: () => render(minnie),
     });
     window.HexApp = {
       minnie, play, setVariant,
